@@ -11,11 +11,19 @@ class WorkflowTask extends Model
         'module_name',
         'module_description',
         'title',
+        'description',
+        'type',
+        'priority',
         'status',
     ];
 
     public function project()
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function logs()
+    {
+        return $this->hasMany(WorkflowTaskLog::class);
     }
 }

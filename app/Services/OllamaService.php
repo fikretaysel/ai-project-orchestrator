@@ -12,6 +12,10 @@ class OllamaService
                 'model' => 'qwen2.5-coder:1.5b',
                 'prompt' => $prompt,
                 'stream' => false,
+                'options' => [
+                    'num_predict' => 700,
+                    'temperature' => 0.2,
+                ],
             ]
         );
 
