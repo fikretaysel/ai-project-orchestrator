@@ -1,286 +1,232 @@
 # AI Project Orchestrator
 
-AI-powered workflow orchestration backend built with Laravel and local LLMs.
+AI Project Orchestrator is a Laravel-based backend project that converts a software idea into a structured project plan using a local AI model through Ollama.
 
-This project uses local AI models through Ollama to analyze software ideas, generate project plans, create workflow tasks, and manage task lifecycles.
+The application stores generated projects, modules, workflow tasks, task statuses, dependency rules, task inputs, task outputs, and execution logs.
 
----
+## Current Features
 
-# Features
+- Generate a project plan from a text prompt
+- Store generated project metadata
+- Store the original prompt and AI response
+- Create workflow tasks from AI-generated modules
+- List projects and tasks
+- View project details with task logs
+- Update task status manually
+- Track task status changes with logs
+- Define task dependencies
+- Run a task only after its dependency is completed
+- Pass a dependency task output into the next task input
+- Keep workflow execution logic inside a helper/service class
 
-- Local AI integration with Ollama
-- AI-powered project generation
-- Dynamic workflow task generation
-- Task lifecycle management
-- Workflow task logs
-- Project statistics
-- REST API architecture
-- Service-based backend architecture
-- JSON AI response parsing
-- Modular workflow structure
+## Tech Stack
 
----
-
-# Tech Stack
-
-- PHP 8.2
+- PHP 8.2+
 - Laravel 12
 - MySQL
 - Ollama
-- Qwen2.5-Coder
-- REST API
+- qwen2.5-coder:1.5b
 
----
-
-# System Flow
+## Architecture Overview
 
 ```text
-User Prompt
-↓
-Laravel API
-↓
-ProjectGenerationService
-↓
-OllamaService
-↓
-Local AI Model
-↓
-JSON Project Plan
-↓
-Database Storage
-↓
-Workflow Management
+Project
+ ├── ProjectPrompt
+ └── WorkflowTask
+      ├── dependency
+      ├── input
+      ├── output
+      └── logs
 ```
 
----
+### Important Classes
 
-# Installation
-
-## Clone Repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/ai-project-orchestrator.git
+```text
+app/Services/OllamaService.php
 ```
 
-## Enter Project Directory
+Sends prompts to the local Ollama API and returns the AI response.
 
-```bash
-cd ai-project-orchestrator
+```text
+app/Services/ProjectGenerationService.php
 ```
 
-## Install Dependencies
+Parses the AI JSON response, creates the project, stores the prompt, and creates workflow tasks.
+
+```text
+app/Helpers/WorkflowTaskRunner.php
+```
+
+Handles workflow execution logic:
+
+- checks task dependencies
+- creates execution logs
+- moves task status from pending to in_progress to completed
+- prepares task input from dependency output
+- stores generated task output
+
+## Installation
 
 ```bash
 composer install
-```
-
-## Environment Setup
-
-```bash
 cp .env.example .env
-```
-
-## Generate Application Key
-
-```bash
 php artisan key:generate
 ```
 
----
-
-# Database Configuration
-
-Update your `.env` file:
+Configure your database in `.env`:
 
 ```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
 DB_DATABASE=ai_orchestrator
 DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Run migrations:
+Then run migrations:
 
 ```bash
 php artisan migrate
 ```
 
----
+## Ollama Setup
 
-# Ollama Setup
-
-## Install Ollama
-
-https://ollama.com
-
-## Pull AI Model
+Install and run Ollama locally, then pull the model:
 
 ```bash
 ollama pull qwen2.5-coder:1.5b
 ```
 
-## Test Model
+Make sure Ollama is running on:
 
-```bash
-ollama run qwen2.5-coder:1.5b
+```text
+http://localhost:11434
 ```
 
----
-
-# Run Laravel Server
+## Run the Project
 
 ```bash
 php artisan serve
 ```
 
-Base URL:
+Default local URL:
 
 ```text
 http://127.0.0.1:8000
 ```
 
----
+## API Endpoints
 
-# API Endpoints
-
-## Generate AI Project
+### Generate a Project
 
 ```http
 POST /api/projects/generate
 ```
 
-### Request Example
+Example body:
 
 ```json
 {
-  "prompt": "Build a Laravel CRM system with customer and task management."
+  "prompt": "Create a Laravel CRM system with customers, tasks, and admin management."
 }
 ```
 
----
-
-## List Projects
+### List Projects
 
 ```http
 GET /api/projects
 ```
 
----
-
-## Show Project
+### Show Project Details
 
 ```http
-GET /api/projects/{id}
+GET /api/projects/{project}
 ```
 
----
-
-## Project Statistics
+### Project Stats
 
 ```http
-GET /api/projects/{id}/stats
+GET /api/projects/{project}/stats
 ```
 
----
-
-## List Tasks
+### List Tasks
 
 ```http
 GET /api/tasks
 ```
 
----
-
-## Show Task
+### Show Task
 
 ```http
-GET /api/tasks/{id}
+GET /api/tasks/{workflowTask}
 ```
 
----
-
-## Update Task Status
+### Update Task Status
 
 ```http
-PATCH /api/tasks/{id}
+PATCH /api/tasks/{workflowTask}
 ```
 
-### Request Example
+Example body:
 
 ```json
 {
   "status": "completed",
-  "note": "Task completed successfully."
+  "note": "Task finished manually."
 }
 ```
 
----
+### Run Task
 
-# Workflow Status Types
-
-```text
-pending
-in_progress
-review
-completed
-failed
+```http
+POST /api/tasks/{workflowTask}/run
 ```
 
----
+This endpoint checks dependency rules, creates logs, prepares input, generates output, and completes the task.
 
-# Architecture
+## Example Workflow Logic
 
 ```text
-Controllers
-↓
-Services
-↓
-AI Layer
-↓
-Database
+Task 1: Database Design
+  output: { tables: ["users", "orders", "payments"] }
+
+Task 2: API Development
+  depends_on_task_id: Task 1
+  input: Task 1 output
 ```
 
-## Core Services
+Task 2 cannot run until Task 1 has status `completed`.
 
-- OllamaService
-- ProjectGenerationService
+## Test with Curl
 
----
+Run first task:
 
-# Current Capabilities
+```bash
+curl -X POST http://127.0.0.1:8000/api/tasks/1/run
+```
 
-- AI-generated project planning
-- AI-generated workflow tasks
-- Task status tracking
-- Workflow logging
-- Project statistics
-- REST API backend
-- Local AI execution
-- JSON-based orchestration
+Run dependent task:
 
----
+```bash
+curl -X POST http://127.0.0.1:8000/api/tasks/2/run
+```
 
-# Planned Features
+If Task 2 depends on Task 1 and Task 1 is not completed, the API returns a validation error.
 
-- GitHub integration
-- Queue system
-- AI dependency graph
-- Automatic code generation
-- Multi-agent orchestration
-- Docker support
-- Frontend dashboard
-- WebSocket realtime updates
-- AI code review system
+## Git Update Commands
 
----
+After applying changes locally:
 
-# Author
+```bash
+git status
+git add README.md app/Helpers/WorkflowTaskRunner.php app/Models/WorkflowTask.php app/Http/Controllers/WorkflowTaskController.php routes/api.php database/migrations/2026_05_26_221000_add_workflow_fields_to_workflow_tasks_table.php
+git commit -m "Add workflow task runner and update README"
+git push
+```
 
-Fikret Aysel
+## Next Steps
 
-Backend Developer focused on Laravel, AI workflows, and system architecture.
-
-GitHub:
-https://github.com/fikretaysel
+- Replace simulated output with real AI-generated task execution
+- Add queue jobs for long-running AI tasks
+- Add automatic workflow execution
+- Add authentication and role-based access
+- Add frontend dashboard
+- Add tests for task dependency and task execution
