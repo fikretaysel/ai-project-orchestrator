@@ -15,6 +15,17 @@ class WorkflowTask extends Model
         'type',
         'priority',
         'status',
+        'depends_on_task_id',
+        'input',
+        'output',
+        'workflow_task_id',
+        'message',
+        'status',
+    ];
+
+    protected $casts = [
+        'input' => 'array',
+        'output' => 'array',
     ];
 
     public function project()
@@ -25,5 +36,13 @@ class WorkflowTask extends Model
     public function logs()
     {
         return $this->hasMany(WorkflowTaskLog::class);
+    }
+
+    public function dependency()
+    {
+        return $this->belongsTo(
+            WorkflowTask::class,
+            'depends_on_task_id'
+        );
     }
 }

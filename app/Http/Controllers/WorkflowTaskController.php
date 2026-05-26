@@ -65,4 +65,57 @@ class WorkflowTaskController extends Controller
             'task' => $workflowTask,
         ]);
     }
+
+    public function run(WorkflowTask $workflowTask)
+    {
+        if ($workflowTask->depends_on_task_id) {
+            $dependency = $workflowTask->dependency;
+
+            if (!$dependency || $dependency->status !== 'completed') {
+                return response()->json([
+                    'message' => 'This task cannot run before its dependency is completed.',
+                    'dependency_status' => $dependency?->status,
+                ], 422);
+            }
+        }
+
+        $workflowTask->logs()->create([
+            'message' => 'Task started.',
+            'new_status' => 'in_progress',
+        ]);
+
+        $workflowTask->update([
+            'status' => 'in_progress',
+        ]);
+
+        $workflowTask->logs()->create([
+            'message' => 'Task completed successfully.',
+            'new_status' => 'completed',
+        ]);
+
+        $input = [];
+
+        if ($workflowTask->dependency) {
+            $input = $workflowTask->dependency->output ?? [];
+        }
+
+        $generatedOutput = [
+            'result' => 'Task completed successfully',
+            'task_title' => $workflowTask->title,
+            'received_input' => $input,
+        ];
+
+        $workflowTask->update([
+            'input' => $input,
+            'status' => 'completed',
+            'output' => $generatedOutput,
+        ]);
+
+        return response()->json([
+            'message' => 'Task completed.',
+            'task' => $workflowTask->load('logs'),
+        ]);
+    }
+
+
 }
